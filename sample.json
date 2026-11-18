@@ -1,0 +1,15 @@
+{
+  "build": {
+    "shelf": 2
+  },
+  "assemblies": {
+    "shelf": {
+      "frame": 1,
+      "board": 3
+    },
+    "frame": {
+      "bracket": 2,
+      "bolt": 8
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "command": [
+    "{python}",
+    "app.py"
+  ],
+  "expected": {
+    "parts": {
+      "board": 6,
+      "bolt": 16,
+      "bracket": 4
+    },
+    "distinctParts": 3
+  }
+}
