@@ -1,5 +1,4 @@
 from collections import Counter
-from functools import cache
 
 
 def analyze(payload):
@@ -7,40 +6,56 @@ def analyze(payload):
     if not isinstance(assemblies, dict) or not isinstance(build, dict) or not build:
         raise ValueError('Provide a dictionary of assemblies and at least one item to build')
 
-    def quantities(mapping):
+    def quantities(mapping, label):
         if not isinstance(mapping, dict) or not mapping:
-            raise ValueError('Each assembly must have at least one child')
+            raise ValueError(f'{label} must have at least one item')
         for name, count in mapping.items():
-            if not name.strip() or type(count) is not int or count < 1:
+            if not isinstance(name, str) or not name.strip() or type(count) is not int or count < 1:
                 raise ValueError('Use nonempty names and positive integer quantities')
         return mapping.items()
 
-    active = set()
-
-    @cache
-    def parts(name):
-        if name in active:
-            raise ValueError(f'Circular assembly: {name}')
-        if name not in assemblies:
-            return {name: 1}
-        active.add(name)
-        combined = combine(assemblies[name])
-        active.remove(name)
-        return combined
-
-    def combine(mapping):
-        total = Counter()
-        for name, count in quantities(mapping):
-            for part, amount in parts(name).items():
-                total[part] += amount * count
-        return dict(sorted(total.items()))
-
-    for name in assemblies:
-        if not name.strip():
+    children = {}
+    for name, mapping in assemblies.items():
+        if not isinstance(name, str) or not name.strip():
             raise ValueError('Assembly names must be nonempty')
-        parts(name)
-    material = combine(build)
-    return {'parts': material, 'distinctParts': len(material)}
+        children[name] = quantities(mapping, name)
+    build_items = quantities(build, 'Build')
+    expanded = {}
+
+    def parts(name):
+        return expanded[name] if name in children else {name: 1}
+
+    for root in children:
+        if root in expanded:
+            continue
+        active = {root}
+        stack = [(root, iter(children[root]))]
+        while stack:
+            name, pending = stack[-1]
+            child = next(pending, None)
+            if child is not None:
+                child_name, _ = child
+                if child_name in active:
+                    raise ValueError(f'Circular assembly: {child_name}')
+                if child_name in children and child_name not in expanded:
+                    active.add(child_name)
+                    stack.append((child_name, iter(children[child_name])))
+                continue
+            combined = Counter()
+            for child_name, count in children[name]:
+                for part, amount in parts(child_name).items():
+                    combined[part] += amount * count
+            expanded[name] = combined
+            stack.pop()
+            active.remove(name)
+
+    material = Counter()
+    breakdown = {}
+    for name, count in build_items:
+        required = {part: amount * count for part, amount in sorted(parts(name).items())}
+        breakdown[name] = required
+        material.update(required)
+    return {'parts': dict(sorted(material.items())), 'distinctParts': len(material), 'byBuildItem': breakdown}
 
 if __name__ == "__main__":
     import json
